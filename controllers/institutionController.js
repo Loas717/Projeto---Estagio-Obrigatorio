@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const solc = require('solc');
 const { User, Institution } = require('../models');
+const { NETWORKS } = require('../services/blockchainNetwork');
 
 function getContractArtifact() {
     const contractPath = path.join(__dirname, '..', 'contrato.sol');
@@ -65,7 +66,7 @@ async function getInstitutionProfile(req, res) {
         include: [{
             model: Institution,
             as: 'institution',
-            attributes: ['id', 'name', 'contractAddress', 'walletAddress'],
+            attributes: ['id', 'name', 'contractAddress', 'chainId', 'walletAddress'],
         }],
         });
 
@@ -78,6 +79,7 @@ async function getInstitutionProfile(req, res) {
             id: user.institution?.id ?? null,
             name: user.institution?.name ?? null,
             contractAddress: user.institution?.contractAddress ?? null,
+            chainId: user.institution?.chainId ?? null,
             walletAddress: user.institution?.walletAddress ?? null,
         },
         });
@@ -100,7 +102,7 @@ async function compileContract(req, res) {
 async function saveInstitutionContract(req, res) {
     try {
         const userId = req.usuarioLogado?.id;
-        const { contractAddress, walletAddress } = req.body || {};
+        const { contractAddress, walletAddress, chainId } = req.body || {};
 
         if (!userId) {
         return res.status(401).json({ error: 'Usuário não autenticado.' });
@@ -114,6 +116,10 @@ async function saveInstitutionContract(req, res) {
         return res.status(400).json({ error: 'É necessário informar um endereço válido da carteira.' });
         }
 
+        if (!Number.isSafeInteger(chainId) || !Object.hasOwn(NETWORKS, chainId)) {
+        return res.status(400).json({ error: 'Selecione uma rede de teste suportada.' });
+        }
+
         const user = await User.findByPk(userId, {
         attributes: ['institutionId'],
         });
@@ -125,6 +131,7 @@ async function saveInstitutionContract(req, res) {
         const [updated] = await Institution.update(
         {
             contractAddress: contractAddress.trim(),
+            chainId,
             walletAddress: walletAddress.trim(),
         },
         { where: { id: user.institutionId } }
@@ -135,7 +142,7 @@ async function saveInstitutionContract(req, res) {
         }
 
         const institution = await Institution.findByPk(user.institutionId, {
-            attributes: ['id', 'name', 'contractAddress', 'walletAddress'],
+            attributes: ['id', 'name', 'contractAddress', 'chainId', 'walletAddress'],
         });
 
         return res.status(200).json({
@@ -148,8 +155,43 @@ async function saveInstitutionContract(req, res) {
     }
 }
 
+async function forgetInstitutionContract(req, res) {
+    try {
+        const userId = req.usuarioLogado?.id;
+
+        if (!userId) {
+        return res.status(401).json({ error: 'Usuário não autenticado.' });
+        }
+
+        const user = await User.findByPk(userId, {
+        attributes: ['institutionId'],
+        });
+
+        if (!user?.institutionId) {
+        return res.status(400).json({ error: 'Esta conta não pertence a uma instituição.' });
+        }
+
+        const [updated] = await Institution.update(
+        { contractAddress: null, chainId: null },
+        { where: { id: user.institutionId } }
+        );
+
+        if (!updated) {
+        return res.status(404).json({ error: 'Instituição não encontrada para remover o contrato.' });
+        }
+
+        return res.status(200).json({
+        message: 'Endereço do contrato removido com sucesso.',
+        });
+    } catch (error) {
+        console.error('Erro ao remover endereço do contrato:', error);
+        return res.status(500).json({ error: 'Erro ao remover endereço do contrato.' });
+    }
+}
+
 module.exports = {
     getInstitutionProfile,
     compileContract,
     saveInstitutionContract,
+    forgetInstitutionContract,
 };

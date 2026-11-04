@@ -17,6 +17,11 @@ module.exports = (sequelize, DataTypes) => {
             allowNull: true,
             field: 'contract_address',
         },
+        chainId: {
+            type: DataTypes.BIGINT,
+            allowNull: true,
+            field: 'chain_id',
+        },
         walletAddress: {
             type: DataTypes.STRING,
             allowNull: true,

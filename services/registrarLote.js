@@ -7,6 +7,7 @@ const {
     verifyVerifiableCredential
 } = require('./eip712Service');
 const { enviarCertificadoPorEmail } = require('./emailService');
+const { createProvider, getInstitutionChainId } = require('./blockchainNetwork');
 require('dotenv').config();
 const abi = require('../config/abi.json');
 
@@ -118,17 +119,19 @@ async function obterContextoBlockchain(institutionId) {
     }
 
     const institution = await Institution.findByPk(institutionId, {
-        attributes: ['id', 'contractAddress', 'walletAddress'],
+        attributes: ['id', 'contractAddress', 'chainId', 'walletAddress'],
     });
 
     if (!institution?.contractAddress || !ethers.isAddress(institution.contractAddress)) {
         throw new Error('A instituição não possui um endereço de contrato válido cadastrado.');
     }
 
-    const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
-
+    const chainId = getInstitutionChainId(institution);
+    const provider = await createProvider(chainId);
+    console.log(`Provider criado para a instituição ${institutionId} na rede com chainId ${chainId}.`, provider);
     return {
         institution,
+        provider,
         contrato: new ethers.Contract(institution.contractAddress, abi, provider),
     };
 }
@@ -158,7 +161,7 @@ async function registrarCertificadosEmLote(loteId, certificados, institutionId) 
         throw new Error('loteId e certificados são obrigatórios');
     }
 
-    const { institution } = await obterContextoBlockchain(institutionId);
+    const { institution, provider } = await obterContextoBlockchain(institutionId);
     if (!institution.walletAddress || !ethers.isAddress(institution.walletAddress)) {
         throw new Error('A instituição não possui um endereço de carteira válido cadastrado.');
     }
@@ -173,8 +176,11 @@ async function registrarCertificadosEmLote(loteId, certificados, institutionId) 
         return hash;
     });
     const raizMerkle = calcularRaizMerkle(hashes);
-    const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
     const network = await provider.getNetwork();
+    const configuredChainId = getInstitutionChainId(institution);
+    if (Number(network.chainId) !== configuredChainId) {
+        throw new Error('O provedor blockchain não corresponde à rede do contrato institucional.');
+    }
     const domain = getEip712Domain({
         chainId: Number(network.chainId),
         verifyingContract: institution.contractAddress
@@ -241,8 +247,7 @@ async function confirmarCertificadosEmLote(loteId, raizMerkle, txHash, certifica
         throw new Error('A raiz Merkle enviada não corresponde aos certificados.');
     }
 
-    const { institution, contrato } = await obterContextoBlockchain(institutionId);
-    const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
+    const { institution, provider, contrato } = await obterContextoBlockchain(institutionId);
     const transaction = await provider.getTransaction(txHash);
     const receipt = await provider.getTransactionReceipt(txHash);
     if (!transaction || !receipt || receipt.status !== 1) {
@@ -411,7 +416,7 @@ async function revogarCertificadoMerkle(documentHash, institutionId, txHash) {
     }
 
     const resolvedInstitutionId = await obterInstitutionIdDoCertificado(documentHash, institutionId);
-    const { institution, contrato } = await obterContextoBlockchain(resolvedInstitutionId);
+    const { institution, provider, contrato } = await obterContextoBlockchain(resolvedInstitutionId);
     if (!institution.walletAddress || !ethers.isAddress(institution.walletAddress)) {
         throw new Error('A instituição não possui um endereço de carteira válido cadastrado.');
     }
@@ -420,7 +425,6 @@ async function revogarCertificadoMerkle(documentHash, institutionId, txHash) {
         ? documentHash
         : '0x' + documentHash;
 
-    const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
     const [transaction, receipt] = await Promise.all([
         provider.getTransaction(txHash),
         provider.getTransactionReceipt(txHash)
