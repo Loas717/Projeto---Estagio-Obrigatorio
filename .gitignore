@@ -1,3 +1,4 @@
 .env
 uploads/*
 node_modules/
+schemas/diploma-digital-v1.05/*.xsd

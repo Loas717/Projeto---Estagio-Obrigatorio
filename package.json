@@ -6,12 +6,16 @@
   "scripts": {
     "start": "npm install sequelize-cli && npx sequelize-cli db:migrate && node index.js",
     "dev": "npx nodemon index.js",
-    "migrate": "npx sequelize-cli db:migrate"
+    "migrate": "npx sequelize-cli db:migrate",
+    "fetch:mec-xsd": "node scripts/fetch-mec-xsd.js",
+    "test": "node --test"
   },
   "author": "",
   "license": "ISC",
   "dependencies": {
     "@openzeppelin/contracts": "^5.6.1",
+    "@peculiar/x509": "^3.1.0",
+    "@xmldom/xmldom": "^0.9.12",
     "axios": "^1.15.0",
     "cors": "^2.8.6",
     "dotenv": "^17.3.1",
@@ -19,14 +23,17 @@
     "express": "^5.2.1",
     "form-data": "^4.0.6",
     "jsonwebtoken": "^9.0.3",
+    "libxmljs2": "^0.37.0",
     "multer": "^2.1.1",
     "nodemailer": "^9.1.0",
     "pg": "^8.20.0",
     "pg-hstore": "^2.3.4",
     "qrcode": "^1.5.4",
+    "reflect-metadata": "^0.2.2",
     "sequelize": "^6.37.8",
     "sequelize-cli": "^6.6.5",
-    "solc": "^0.8.37"
+    "solc": "^0.8.37",
+    "xml-crypto": "^6.4.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
