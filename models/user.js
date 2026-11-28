@@ -45,6 +45,19 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
         defaultValue: true,
       },
+      emailVerified: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+      },
+      emailVerificationTokenHash: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
+      emailVerificationExpiresAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
     },
     {}
   );

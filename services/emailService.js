@@ -1,6 +1,55 @@
 const nodemailer = require('nodemailer');
 const QRCode = require('qrcode');
 
+function getTransporter() {
+    const smtpHost = process.env.SMTP_HOST || process.env.EMAIL_HOST;
+    const smtpUser = process.env.SMTP_USER || process.env.EMAIL_USER;
+    const smtpPass = process.env.SMTP_PASS || process.env.EMAIL_PASS;
+
+    if (!smtpHost || !smtpUser || !smtpPass) {
+        return null;
+    }
+
+    return nodemailer.createTransport({
+        host: smtpHost,
+        port: Number(process.env.SMTP_PORT || process.env.EMAIL_PORT || 587),
+        secure: String(process.env.SMTP_SECURE || 'false').toLowerCase() === 'true',
+        auth: {
+            user: smtpUser,
+            pass: smtpPass,
+        },
+    });
+}
+
+async function enviarConfirmacaoEmail({ to, nome, verificationUrl }) {
+    const transporter = getTransporter();
+    if (!transporter) {
+        console.warn('[EMAIL] SMTP não configurado. E-mail de confirmação não enviado.');
+        return { sent: false, reason: 'SMTP_NOT_CONFIGURED' };
+    }
+
+    await transporter.sendMail({
+        from: process.env.EMAIL_FROM || process.env.SMTP_USER || process.env.EMAIL_USER,
+        to,
+        subject: 'Confirme seu endereço de e-mail - UniChain',
+        html: `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; color: #111827;">
+                <h1 style="color: #0f172a;">Confirme seu cadastro</h1>
+                <p>Olá${nome ? `, ${nome}` : ''},</p>
+                <p>Use o botão abaixo para confirmar seu endereço de e-mail e ativar sua conta na UniChain.</p>
+                <p style="margin: 28px 0;">
+                    <a href="${verificationUrl}" style="display: inline-block; background: #0284c7; color: #ffffff; text-decoration: none; padding: 12px 20px; border-radius: 8px; font-weight: 700;">
+                        Confirmar e-mail
+                    </a>
+                </p>
+                <p style="font-size: 14px; color: #4b5563;">Este link expira em 24 horas. Se você não criou esta conta, ignore este e-mail.</p>
+            </div>
+        `,
+    });
+
+    return { sent: true };
+}
+
 async function enviarCertificadoPorEmail({ to, nomeAluno, curso, ra, ipfsLink, credential }) {
     const smtpHost = process.env.SMTP_HOST;
     const smtpUser = process.env.SMTP_USER;
@@ -92,4 +141,4 @@ async function enviarCertificadoPorEmail({ to, nomeAluno, curso, ra, ipfsLink, c
     return { sent: true };
 }
 
-module.exports = { enviarCertificadoPorEmail };
+module.exports = { enviarCertificadoPorEmail, enviarConfirmacaoEmail };

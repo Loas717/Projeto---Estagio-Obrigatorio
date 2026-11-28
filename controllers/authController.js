@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const { User, Institution, InstitutionStudent } = require('../models');
 const jwt = require('jsonwebtoken');
+const { enviarConfirmacaoEmail } = require('../services/emailService');
 
 const HASH_ITERATIONS = 120000;
 const HASH_KEYLEN = 64;
@@ -17,10 +18,44 @@ function hashPassword(password) {
   return `${HASH_ITERATIONS}$${salt}$${derivedKey}`;
 }
 
+function createEmailVerification(user) {
+  const token = crypto.randomBytes(32).toString('hex');
+  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+
+  user.emailVerificationTokenHash = tokenHash;
+  user.emailVerificationExpiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+
+  return token;
+}
+
+async function sendEmailVerification(user) {
+  const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '');
+  const verificationUrl = `${frontendUrl}/verify-email?token=${encodeURIComponent(
+    createEmailVerification(user)
+  )}`;
+
+  await user.save({
+    fields: ['emailVerificationTokenHash', 'emailVerificationExpiresAt'],
+  });
+
+  try {
+    return await enviarConfirmacaoEmail({
+      to: user.email,
+      nome: user.fullName,
+      verificationUrl,
+    });
+  } catch (error) {
+    console.error('Erro ao enviar e-mail de confirmação:', error);
+    return { sent: false, reason: 'SMTP_ERROR' };
+  }
+}
+
 function verifyPassword(password, storedHash) {
   if (!storedHash || typeof storedHash !== 'string') {
     return false;
   }
+
+
 
   const [iterations, salt, key] = storedHash.split('$');
   if (!iterations || !salt || !key) {
@@ -87,10 +122,13 @@ async function register(req, res) {
         passwordHash,
         role: normalizedRole,
         institutionId: institution.id,
+        emailVerified: false,
       });
 
+      await sendEmailVerification(user);
+
       return res.status(201).json({
-        message: 'Instituição registrada com sucesso.',
+        message: 'Instituição registrada. Confirme seu e-mail para ativar a conta.',
         user: {
           id: user.id,
           fullName: user.fullName,
@@ -121,6 +159,7 @@ async function register(req, res) {
       passwordHash,
       role: normalizedRole,
       ra: ra?.trim() || null,
+      emailVerified: false,
     });
 
     await Promise.all(
@@ -138,8 +177,10 @@ async function register(req, res) {
       )
     );
 
+    await sendEmailVerification(user);
+
     return res.status(201).json({
-      message: 'Aluno registrado com sucesso.',
+      message: 'Aluno registrado. Confirme seu e-mail para ativar a conta.',
       user: {
         id: user.id,
         fullName: user.fullName,
@@ -208,6 +249,13 @@ async function login(req, res) {
       return res.status(403).json({ error: 'Conta inativa. Entre em contato com o administrador.' });
     }
 
+    if (!user.emailVerified) {
+      return res.status(403).json({
+        error: 'Confirme seu e-mail antes de entrar.',
+        emailVerificationRequired: true,
+      });
+    }
+
     const token = jwt.sign(
       {
         id: user.id,
@@ -236,6 +284,64 @@ async function login(req, res) {
   } catch (error) {
     console.error('Erro ao fazer login:', error);
     return res.status(500).json({ error: 'Erro interno ao autenticar usuário.', details: error.message });
+  }
+}
+
+async function verifyEmail(req, res) {
+  try {
+    const token = req.body?.token || req.params?.token;
+    if (!token) {
+      return res.status(400).json({ error: 'Token de confirmação não informado.' });
+    }
+
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const user = await User.findOne({
+      where: { emailVerificationTokenHash: tokenHash },
+    });
+
+    if (!user) {
+      return res.status(400).json({ error: 'Link de confirmação inválido.' });
+    }
+
+    if (!user.emailVerificationExpiresAt || user.emailVerificationExpiresAt.getTime() < Date.now()) {
+      return res.status(400).json({ error: 'Link de confirmação expirado. Solicite um novo e-mail.' });
+    }
+
+    if (!user.emailVerified) {
+      await user.update({
+        emailVerified: true,
+        emailVerificationTokenHash: null,
+        emailVerificationExpiresAt: null,
+      });
+    }
+
+    return res.status(200).json({ message: 'E-mail confirmado com sucesso.' });
+  } catch (error) {
+    console.error('Erro ao confirmar e-mail:', error);
+    return res.status(500).json({ error: 'Erro interno ao confirmar e-mail.' });
+  }
+}
+
+async function resendVerificationEmail(req, res) {
+  try {
+    const email = req.body?.email?.toLowerCase().trim();
+    if (!email) {
+      return res.status(400).json({ error: 'E-mail obrigatório.' });
+    }
+
+    const user = await User.findOne({ where: { email } });
+    if (!user) {
+      return res.status(404).json({ error: 'Usuário não encontrado.' });
+    }
+    if (user.emailVerified) {
+      return res.status(200).json({ message: 'Este e-mail já foi confirmado.' });
+    }
+
+    await sendEmailVerification(user);
+    return res.status(200).json({ message: 'Novo e-mail de confirmação enviado.' });
+  } catch (error) {
+    console.error('Erro ao reenviar confirmação:', error);
+    return res.status(500).json({ error: 'Erro interno ao reenviar confirmação.' });
   }
 }
 
@@ -278,4 +384,11 @@ async function getProfile(req, res) {
   }
 }
 
-module.exports = { register, login, getProfile, getInstitutions };
+module.exports = {
+  register,
+  login,
+  getProfile,
+  getInstitutions,
+  verifyEmail,
+  resendVerificationEmail,
+};
