@@ -30,7 +30,7 @@ function createEmailVerification(user) {
 
 async function sendEmailVerification(user) {
   const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/$/, '');
-  const verificationUrl = `${frontendUrl}/verify-email?token=${encodeURIComponent(
+  const verificationUrl = `${frontendUrl}/verify-email/?token=${encodeURIComponent(
     createEmailVerification(user)
   )}`;
 
