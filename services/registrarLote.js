@@ -49,65 +49,45 @@ function calcularRaizMerkle(hashes) {
 }
 
 function gerarProvaMerkle(hashes, hashAlvo) {
-    // Normalizar hashAlvo ANTES de usar
-    const hashAlvoNormalizado = typeof hashAlvo === 'string' && hashAlvo.startsWith('0x')
-        ? hashAlvo.toLowerCase()
-        : ('0x' + hashAlvo).toLowerCase();
+    const normalizar = (h) => (typeof h === 'string' && h.startsWith('0x') ? h : '0x' + h).toLowerCase();
 
-    const hashesNormalizados = hashes.map(h => {
-        if (typeof h === 'string' && h.startsWith('0x')) {
-            return h.toLowerCase();
-        }
-        return ('0x' + h).toLowerCase();
-    });
+    const hashAlvoNormalizado = normalizar(hashAlvo);
+    const hashesNormalizados = hashes.map(normalizar);
 
-    // Se há apenas um hash, a prova está vazia
     if (hashesNormalizados.length === 1) {
-        return [];
+        return hashesNormalizados[0] === hashAlvoNormalizado ? [] : null;
     }
 
     let nivelAtual = hashesNormalizados.slice();
     const prova = [];
     let hashAtual = hashAlvoNormalizado;
-    let encontrado = false;
 
     while (nivelAtual.length > 1) {
         const proximoNivel = [];
-        let hashProximo = null;
+        let proximoHashAlvo = null;
 
         for (let i = 0; i < nivelAtual.length; i += 2) {
             const hash1 = nivelAtual[i];
             const hash2 = i + 1 < nivelAtual.length ? nivelAtual[i + 1] : hash1;
+            const hashCombinado = hashParMerkle(hash1, hash2);
 
-            // Se um dos dois é o hash atual que rastreamos
-            if (hash1 === hashAtual) {
-                // O hash "irmão" vai para a prova
+            if (!proximoHashAlvo && hash1 === hashAtual) {
                 prova.push(hash2);
-                encontrado = true;
-                // O próximo hash será o hash combinado deste par
-                hashProximo = hashParMerkle(hash1, hash2);
-            } else if (hash2 === hashAtual) {
-                // Se hash2 é o alvo e é o segundo do par
+                proximoHashAlvo = hashCombinado;
+            } else if (!proximoHashAlvo && hash2 === hashAtual) {
                 prova.push(hash1);
-                encontrado = true;
-                hashProximo = hashParMerkle(hash1, hash2);
-            } else {
-                // Hash normal que não contém nosso alvo, apenas calcula
-                proximoNivel.push(hashParMerkle(hash1, hash2));
+                proximoHashAlvo = hashCombinado;
             }
+
+            proximoNivel.push(hashCombinado);
         }
 
-        if (!encontrado) {
-            // Se não encontrou, não há prova válida
+        if (!proximoHashAlvo) {
             return [];
         }
 
-        if (hashProximo) {
-            proximoNivel.push(hashProximo);
-        }
-
         nivelAtual = proximoNivel;
-        hashAtual = hashProximo;
+        hashAtual = proximoHashAlvo;
     }
 
     return prova;
