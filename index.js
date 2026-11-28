@@ -10,8 +10,13 @@ const PORT = process.env.PORT || 3001;
 
 const cors = require('cors');
 
+const allowedOrigins = [
+    'http://localhost:3000',
+    process.env.FRONTEND_URL?.replace(/\/$/, ''),
+].filter(Boolean);
+
 app.use(cors({
-    origin: 'http://localhost:3000',
+    origin: allowedOrigins,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true
