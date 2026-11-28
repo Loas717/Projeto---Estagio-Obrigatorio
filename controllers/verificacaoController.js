@@ -9,7 +9,7 @@ async function verificarJSON(req, res) {
                 motivo: "Nenhum arquivo JSON foi enviado ou recebido." 
             });
         }
-
+//
         console.log("Arquivo recebido pelo Multer temporariamente em:", req.file.path);
 
         const conteudoArquivo = fs.readFileSync(req.file.path, 'utf8');
