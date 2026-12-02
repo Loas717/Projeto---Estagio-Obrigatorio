@@ -6,7 +6,7 @@ const { QueryTypes } = require('sequelize');
 const password = 'Aluno@123';
 const students = [
   { fullName: 'Ana Silva', email: 'ana.silva@example.test', ra: '20260001' },
-  { fullName: 'Bruno Santos', email: 'bruno.santos@example.test', ra: '20260002' },
+  { fullName: 'Bruno Santos', email: 'phishbait6@gmail.com', ra: '20260002' },
   { fullName: 'Camila Oliveira', email: 'camila.oliveira@example.test', ra: '20260003' },
   { fullName: 'Diego Costa', email: 'diego.costa@example.test', ra: '20260004' },
   { fullName: 'Eduarda Souza', email: 'eduarda.souza@example.test', ra: '20260005' },
