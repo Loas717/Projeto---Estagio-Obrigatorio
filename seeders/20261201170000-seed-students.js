@@ -23,7 +23,7 @@ function hashPassword(value) {
 module.exports = {
   async up(queryInterface) {
     const [institution] = await queryInterface.sequelize.query(
-      'SELECT id FROM "Institutions" WHERE id = 5',
+      'SELECT id FROM "Institutions" WHERE id = 7',
       { type: QueryTypes.SELECT }
     );
 
