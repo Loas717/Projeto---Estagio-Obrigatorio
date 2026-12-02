@@ -6,7 +6,8 @@
   "scripts": {
     "start": "npm install sequelize-cli && npx sequelize-cli db:migrate && node index.js",
     "dev": "npx nodemon index.js",
-    "migrate": "npx sequelize-cli db:migrate"
+    "migrate": "npx sequelize-cli db:migrate",
+    "seed:students": "npx sequelize-cli db:seed --seed seeders/20261201170000-seed-students.js"
   },
   "author": "",
   "license": "ISC",
