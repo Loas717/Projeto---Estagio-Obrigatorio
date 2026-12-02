@@ -6,7 +6,7 @@ const provider = new ethers.JsonRpcProvider(process.env.RPC_URL);
 const adminPrivateKey = process.env.PRIVATE_KEY; 
 const adminWallet = new ethers.Wallet(adminPrivateKey, provider);
 
-const contractAddress = "0x05b57DB4be74d6838178634f045aE5f667Ff9c3b";
+const contractAddress = "0xF7C39724Cb7Ba65e94AE0C4DE074747Ea5714480";
 const registryContract = new ethers.Contract(contractAddress, abi, adminWallet);
 
 export async function credenciarInstituicao(req, res) {
