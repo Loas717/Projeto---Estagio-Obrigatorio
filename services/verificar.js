@@ -6,7 +6,7 @@ const crypto = require('crypto');
 require('dotenv').config();
 const abiRegistry = require('../config/abiRegistry.json');
 
-const REGISTRY_CONTRACT_ADDRESS = '0x05b57DB4be74d6838178634f045aE5f667Ff9c3b';
+const REGISTRY_CONTRACT_ADDRESS = '0xF7C39724Cb7Ba65e94AE0C4DE074747Ea5714480';
 
 async function validarEmissor(recoveredAddress) {
     if (!process.env.RPC_URL) {
@@ -79,6 +79,7 @@ async function verificarJSON(certificadoJSON) {
 
         const statusEmissor = await validarEmissor(recoveredAddress);
         const dadosLote = certificadoJSON.blockchain;
+        const dadosGerais = certificadoJSON.credential;
         const dadosAluno = certificadoJSON.credential.credentialSubject
         if (dadosLote?.loteId && Array.isArray(dadosLote.merkleProof)) {
             if (dadosLote.documentHash !== vc.documentHash) {
@@ -115,7 +116,7 @@ async function verificarJSON(certificadoJSON) {
                     aluno: nomeDoLote,
                     ra: raDoLote,
                     curso: dadosAluno.degree || 'Não informado',
-                    dataEmissao: dadosAluno.issuanceDate,
+                    dataEmissao: dadosGerais.issuanceDate || 'Não informado',
                     transactionHash: dadosLote.blockchainTx || 'N/A',
                     recoveredAddress,
                     issuerAddress

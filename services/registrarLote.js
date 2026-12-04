@@ -4,7 +4,8 @@ const {
     gerarVerifiableCredential,
     getEip712Domain,
     types: credentialTypes,
-    verifyVerifiableCredential
+    verifyVerifiableCredential,
+    hashVerifiableCredential
 } = require('./eip712Service');
 const { enviarCertificadoPorEmail } = require('./emailService');
 const { createProvider, getInstitutionChainId } = require('./blockchainNetwork');
@@ -227,6 +228,47 @@ async function confirmarCertificadosEmLote(loteId, raizMerkle, txHash, certifica
         throw new Error('A raiz Merkle enviada não corresponde aos certificados.');
     }
 
+    const firstProof = certificados[0]?.credential?.proof;
+    const batch = firstProof?.batch;
+    if (
+        firstProof?.type !== 'EthereumEip712BatchSignature2021' ||
+        !firstProof.proofValue ||
+        !batch ||
+        !/^\d+$/.test(String(batch.loteId))
+    ) {
+        throw new Error('A assinatura única do lote está ausente ou é inválida.');
+    }
+
+    const expectedCredentialHashes = certificados.map((cert) => {
+        if (!cert.credential || !cert.credential.proof) {
+            throw new Error('Uma credencial assinada está ausente no lote.');
+        }
+        return hashVerifiableCredential(cert.credential);
+    });
+    if (
+        BigInt(batch.loteId) !== BigInt(loteId) ||
+        String(batch.raizMerkle).toLowerCase() !== prepared.raizMerkle.toLowerCase() ||
+        !Array.isArray(batch.credentialHashes) ||
+        batch.credentialHashes.length !== expectedCredentialHashes.length ||
+        batch.credentialHashes.some((hash, index) =>
+            typeof hash !== 'string' ||
+            hash.toLowerCase() !== expectedCredentialHashes[index].toLowerCase()
+        ) ||
+        certificados.some((cert) => {
+            const proof = cert.credential.proof;
+            const certBatch = proof.batch;
+            return proof.type !== firstProof.type ||
+                proof.proofValue !== firstProof.proofValue ||
+                !certBatch ||
+                !/^\d+$/.test(String(certBatch.loteId)) ||
+                BigInt(certBatch.loteId) !== BigInt(batch.loteId) ||
+                String(certBatch.raizMerkle).toLowerCase() !== String(batch.raizMerkle).toLowerCase() ||
+                JSON.stringify(certBatch.credentialHashes) !== JSON.stringify(batch.credentialHashes);
+        })
+    ) {
+        throw new Error('A assinatura única não corresponde a todos os certificados deste lote.');
+    }
+
     const { institution, provider, contrato } = await obterContextoBlockchain(institutionId);
     const transaction = await provider.getTransaction(txHash);
     const receipt = await provider.getTransactionReceipt(txHash);
@@ -261,7 +303,7 @@ async function confirmarCertificadosEmLote(loteId, raizMerkle, txHash, certifica
         }
         if (
             credential.issuer !== expected.credential.issuer ||
-            credential.proof?.type !== expected.credential.proof.type ||
+            credential.proof?.type !== 'EthereumEip712BatchSignature2021' ||
             credential.proof?.proofPurpose !== expected.credential.proof.proofPurpose ||
             credential.proof?.verificationMethod !== expected.credential.proof.verificationMethod ||
             credential.documentHash?.toLowerCase() !== expected.documentHash.toLowerCase() ||
